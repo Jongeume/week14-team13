@@ -50,6 +50,42 @@ class SoftmaxWithLoss:
         검증: 모든 logits가 0이면 확률이 모두 1/10이므로 손실은 ln(10) = 2.3026 이 됩니다.
         """
         # TODO: 위 1~4 순서대로 구현하세요.
+
+        # ===== Softmax =====
+
+        # 1. 행별 최댓값을 빼서 오버플로 방지
+        logits = logits - np.max(logits, axis=1, keepdims=True)
+
+        # 2. 지수함수 적용
+        exp_logits = np.exp(logits)
+
+        # 3. 이미지별 지수함수 결과 합산
+        sum_exp_logits = np.sum(exp_logits, axis=1, keepdims=True)
+
+        # 4. 확률 정규화 및 backward 용 확률, 정답 레이블 저장
+        self.y_prob = exp_logits / sum_exp_logits
+        self.y_true = y_true
+
+
+        # ===== Cross-Entropy Loss =====
+
+        # 5. 배치 크기 구하기
+        batch_size = self.y_prob.shape[0]
+
+        # 6. 정답 클래스 확률 추출 및 상한, 하한(log(0) 방지) 설정
+        correct_probs = np.clip(
+            self.y_prob[np.arange(batch_size), y_true], 
+            1e-7, 
+            1.0
+        )
+
+        # 7. 이미지별 손실 계산을 위한 음의 자연로그 적용
+        loss = -np.log(correct_probs)
+        
+        # 8. 배치 평균 손실 반환
+        return np.mean(loss)
+
+
         raise NotImplementedError("SoftmaxWithLoss.forward를 구현하세요.")
 
     def backward(self):
