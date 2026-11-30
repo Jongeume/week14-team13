@@ -585,3 +585,176 @@ b = [1, 0, -1]                (3,)
 - [ ] dW 에서 x 를, dx 에서 W 를 전치하는 수학적 이유
 - [ ] Day 3 : SGD · train() 의 Forward → Loss → Backward → Update 연결
 - [ ] Day 3 뒤 : 작은 신경망에 숫자를 넣어 Forward → Backward → SGD 한 바퀴를 손으로 계산 (값 · shape · loss 변화)
+
+
+## Day 3 - 2026-11-30 — Update 와 학습
+
+### 오늘 직접 구현한 것
+
+- `SGD.update`
+	- `params` 의 모든 key 에 대해 `params[key] -= self.lr * grads[key]`
+	- 새 배열을 만들지 않고 **제자리 갱신** (`model.params` 와 층의 W · b 가 같은 배열이므로)
+
+- `train()` 의 네 단계 연결 (미니배치마다)
+	1. Forward : `logits = model.forward(x_batch, train=True)`
+	2. Loss : `loss = criterion.forward(logits, y_batch)`
+	3. Backward : `model.backward(criterion.backward())` → `model.grads` 가 채워진다
+	4. Update : `optimizer.update(model.params, model.grads)`
+
+### 테스트 결과
+
+| 검증 | 명령 · 조건 | 결과 |
+|---|---|---|
+| SGD 단위 테스트 | `tests/test_sgd.py` | 4 passed (값 · 모든 key · 제자리 · 학습률 사용) |
+| Training Smoke | `tests/test_training_smoke.py` | 6 passed |
+| Day 3 selfcheck | `python tools/selfcheck.py --day 3` | 10 passed |
+| 전체 테스트 | `python tools/selfcheck.py --all` | 36 passed (1.68s), shape trace 정상 |
+| Synthetic Smoke (노트북 3-1) | 인공 데이터 | loss 1.650 → 0.007, 모든 parameter 변화 True |
+| MNIST baseline (노트북 3-2) | hidden 128 · SGD 0.1 · 배치 128 · 10 epoch | loss 0.4561 → 0.0903, 테스트 정확도 97.05%, 19.3s |
+| 학습 전 · 후 예측 (테스트 앞 10장) | 정답 `[7 2 1 0 4 1 4 9 5 9]` | 학습 전 1/10 → 학습 후 9/10 (정답 5 를 6 으로 1개 틀림) |
+
+- 첫 epoch loss 0.4561 은 학습 전 초기 loss 가 아니라 1 epoch 469 배치의 평균이다. 초기 loss 는 ln 10 ≈ 2.3 근처다.
+- epoch 별 loss 와 그래프는 저장소 `REPORT.md` §4 에 있다.
+
+### 오늘 확인한 shape와 수식
+
+**수식**
+
+- 갱신 : `W ← W − lr × dW` (gradient 는 손실이 가장 가파르게 **증가**하는 방향 → 그 반대로 간다)
+- 1 epoch 의 갱신 횟수 : 60,000 ÷ 128 = 468.75 → **469 번** (마지막 배치는 96장)
+- 10 epoch → 4,690 번 갱신
+- 파라미터 수 : 784×128 + 128 + 128×10 + 10 = **101,770**
+
+**shape**
+
+- `params[key]` 와 `grads[key]` 는 같은 shape (W1 (784, 128), b1 (128,), W2 (128, 10), b2 (10,))
+- 갱신 전후 shape 는 그대로
+
+**손으로 확인한 계산** — SGD 한 번
+
+| 값 | 결과 | shape |
+|---|---|---|
+| W | `[2.0, -1.0]` | (2,) |
+| dW | `[0.5, -0.3]` | (2,) |
+| lr | 0.1 | 스칼라 |
+| lr × dW | `[0.05, -0.03]` | (2,) |
+| 처음 답 | `[1.5, -0.7]` (lr 을 빼먹음) | (2,) |
+| 다시 계산 | `[1.95, -0.97]` | (2,) |
+
+**반드시 성립해야 하는 조건**
+
+- 갱신은 제자리(`-=`)여야 한다. 그래야 층이 같은 배열을 보고 바뀐 값으로 다음 forward 를 한다.
+- 모든 key(W1 · b1 · W2 · b2)가 갱신되고, 갱신량은 lr 에 비례한다.
+- Forward → Loss → Backward → Update 순서를 바꿀 수 없다.
+- 학습이 되면 loss 가 줄고 파라미터가 바뀐다.
+- 일반화는 학습에 쓰지 않은 테스트 데이터로 따로 잰다.
+
+### 막힌 지점과 해결 과정
+
+#### 경사하강법 · 학습률
+
+**1. gradient 의 방향**
+
+- 증상: gradient 의 방향을 부정확하게 설명했다.
+- 내가 세운 가설: gradient 가 손실의 방향과 같으니 반대로 갱신한다.
+- 해결: gradient 는 지금 위치에서 손실이 **가장 가파르게 증가하는 방향**이다. 그래서 반대 방향으로 가야 손실이 준다.
+
+#### SGD.update
+
+**2. 갱신 손계산에서 학습률 누락**
+
+- 증상: 갱신 결과가 틀렸다.
+- 내가 세운 가설: 파라미터에서 gradient 를 그대로 빼면 된다.
+- 시도: `[2.0, -1.0] − [0.5, -0.3] = [1.5, -0.7]`
+- 해결: gradient 에 학습률을 곱한 뒤 뺀다 → `[1.95, -0.97]` 로 다시 맞혔다.
+
+**3. 제자리 갱신이 필요한 이유**
+
+- 증상: 처음엔 `model.params` 와 층의 W 가 "서로 같다"고만 설명했다.
+- 해결: 둘은 값이 같은 게 아니라 **같은 배열을 가리킨다**. 새 배열을 만들어 담으면 층은 옛 배열을 계속 써서 학습이 일어나지 않는다.
+
+#### train() 네 단계 연결
+
+**4. 각 단계가 앞 단계에서 받는 것**
+
+- 증상: Loss 가 받는 것을 "입력 x", Forward 때 저장하는 것을 "gradient"·"y_true" 라고 말했다.
+- 해결: Loss 는 Forward 의 **logits** 를 받는다. `y_prob` · `y_true` 는 **Loss** 가 저장하고, Forward 때 층마다 저장하는 건 **`x` · `mask`** 다. gradient 는 Backward 가 이 값들로 만든다.
+
+#### 실행 결과 해석
+
+**5. loss 감소와 일반화**
+
+- 증상: loss 감소가 일반화를 보장하지 않는 이유를 충분히 설명하지 못했다.
+- 내가 세운 가설: loss 는 최적화 지표이지 분류 성능 지표가 아니기 때문이다.
+- 해결: `train()` 의 loss 는 학습용 6만 장으로 잰 값이다. 학습 데이터에만 지나치게 맞춰지면(과적합) loss 는 줄어도 새 데이터 예측은 나빠질 수 있다. 그래서 테스트 데이터 정확도로 따로 확인한다.
+
+#### 실행 환경
+
+**6. MNIST 를 어디서 어떻게 돌리나**
+
+- 증상: MNIST 학습 실행 방법을 몰랐다.
+- 해결: 노트북 `mnist_lab.ipynb` 의 "3-2 MNIST baseline" 셀이 실행 진입점이다 (설정이 고정된 baseline 1회).
+
+**7. 노트북 커널에 `mnist-nn` 이 안 보임 · ipykernel 설치 실패**
+
+- 증상: VS Code 커널 목록에 `mnist-nn` 이 없었고, VS Code 가 ipykernel 을 `conda install` 하다가 실패했다.
+- 원인: Anaconda 기본 채널의 이용약관에 동의하지 않은 상태라 conda 설치가 막혔다 (`CondaToSNonInteractiveError`).
+- 해결: Python · Jupyter 확장을 설치하고, `python -m pip install ipykernel` 로 pip 설치 → 커널 선택에서 `mnist-nn` 을 골랐다.
+
+**8. 노트북 `selfcheck(3)` 의 UnicodeDecodeError**
+
+- 증상: `'cp949' codec can't decode byte 0xec` 오류와 함께 `None` 이 나왔다.
+- 원인: 노트북 도우미 함수가 selfcheck 의 UTF-8 한글 출력을 Windows 기본 인코딩(cp949)으로 읽었다. 내 코드 문제가 아니다.
+- 해결: 같은 검사를 터미널에서 `python tools/selfcheck.py --day 3` / `--all` 로 돌렸다.
+
+### 참고 기록
+
+#### 경사하강법 · 학습률 · 미니배치
+
+| 출처 | 내가 물어본 것 | AI 가 알려 준 핵심 | 내가 확인한 방법 |
+| --- | --- | --- | --- |
+| GPT | 경사하강법의 목적, 왜 gradient 반대 방향인가 | 역전파는 gradient 계산, 경사하강법은 갱신. gradient 는 손실 증가 방향 | 자기 설명 |
+| GPT | 학습률이 필요한 이유 · 크기의 트레이드오프 | gradient 는 이동 거리를 알려 주지 않음. 작으면 느리고 크면 진동 · 발산 | 자기 설명 (실험은 안 함) |
+| GPT | 미니배치 SGD 를 쓰는 이유 · 단점 | 갱신당 비용 ↓ · 갱신 횟수 ↑, 대신 gradient 가 흔들림 | 자기 설명 |
+| GPT | batch · epoch · iteration 차이, 여러 epoch 이 필요한 이유 | 묶음 · 전체 한 바퀴 · 갱신 1회. 한 바퀴로 충분하다는 보장 없음 | 1 epoch = 469 iteration 확인 |
+
+#### SGD.update · train()
+
+| 출처 | 내가 물어본 것 | AI 가 알려 준 핵심 | 내가 확인한 방법 |
+| --- | --- | --- | --- |
+| GPT | SGD.update 핵심 로직 · 손계산 | 모든 key 에서 lr × gradient 를 뺀다 | 손계산 재시도, SGD 테스트 4개 통과 |
+| GPT | 제자리 갱신이 필요한 이유 | params 와 층이 같은 배열을 공유 | `test_update_is_in_place` 통과, 인출 답변 |
+| GPT | training loop 의 목적 · 네 단계 순서 | 갱신된 파라미터로 예측 · 최적화를 반복, 앞 단계 결과가 다음 재료 | Smoke 6개 통과, 인출 답변 |
+| GPT | criterion.backward 와 model.backward 의 연결 | 출력층 gradient 를 넘겨 층마다 gradient 계산 | `train()` 구현, Smoke 통과 |
+
+#### 실행 결과 · 환경
+
+| 출처 | 내가 물어본 것 | AI 가 알려 준 핵심 | 내가 확인한 방법 |
+| --- | --- | --- | --- |
+| GPT | loss 와 accuracy 의 차이, loss 감소 ≠ 일반화 | 최적화 지표 vs 평가 지표, 과적합 → 테스트로 검증 | 테스트 정확도 97.05% 로 확인 |
+| Claude | MNIST 실행 방법, 결과 해석 | 노트북 3-2 셀, 첫 epoch loss 는 평균이지 초기 loss 가 아님 | baseline 1회 실행 |
+| Claude | 커널 · ipykernel · cp949 오류 | 약관 대신 pip 설치, selfcheck 는 터미널에서 | 커널 연결, 터미널 selfcheck 통과 |
+
+### 코드 없이 답할 질문 3개
+
+1. SGD 가 파라미터 배열을 제자리에서 갱신해야 하는 이유는 무엇인가?
+
+	답: model.params와 각층의 W b는 같은 배열를 가리킨다. 새배열을 만들어 담으면 층은 옛 배열을 계속 써서 학습이 일어나지 않는다. 그래서 -=로 제자리 갱신해야한다.
+
+
+2. Forward, Loss, Backward, Update 가 이 순서인 이유는 무엇인가?
+
+	답: Loss 는 Forward 의 logits 로, Backward 는 Loss 가 저장한 y_prob, y_true 와 층마다 저장한 x, mask 로, Update 는 Backward 가 만든 gradient 로 계산한다. 각 단계가 앞 단계의 결과를 쓰므로 순서를 바꿀 수 없다.
+
+
+3. loss 감소가 일반화 성능까지 보장하지 않는 이유는 무엇인가?
+
+	답: train() 의 loss 는 학습용 6만 장으로 계산한 값이고, 일반화 성능은 처음 보는 데이터를 잘 맞히는 능력이다. 학습 데이터에만 지나치게 맞춰지면(과적합) loss 는 줄어도 새로운 데이터의 예측은 나빠질 수 있다. 그래서 일반화는 테스트 데이터 정확도로 따로 확인해야 한다 (baseline : 97.05%).
+
+### 다음 학습 항목
+
+- [x] SGD.update · train() 구현, 전체 테스트 36개 통과
+- [x] Synthetic Smoke · MNIST baseline 1회 실행 (97.05%)
+- [ ] 학습률을 바꾸면 loss 곡선이 어떻게 달라지는지 (선택 실험, 필수 아님)
+- [ ] 학습 정확도는 재지 않았다 → 필요하면 `evaluate(model, x_train, y_train)` 로 테스트 정확도와 비교
+- [ ] 발표 : REPORT 채우기 → 흐름 정리
