@@ -116,7 +116,9 @@ b = [1, 0, -1]                (3,)
 
 ### 막힌 지점과 해결 과정
 
-#### Affine
+<details>
+<summary><b>Affine</b></summary>
+
 
 **1. 행렬 곱셈 구현**
 
@@ -126,7 +128,11 @@ b = [1, 0, -1]                (3,)
 - 시도 2: `return x @ self.w + self.b` 작성
 - 해결: 2차원 배열에서는 두 연산의 결과가 같다. Python 은 대소문자를 구분하므로 `self.W`를 써야 한다.
 
-#### ReLU
+</details>
+
+<details>
+<summary><b>ReLU</b></summary>
+
 
 **2. Boolean Mask 구현**
 
@@ -147,7 +153,11 @@ b = [1, 0, -1]                (3,)
 - 내가 세운 가설: 비활성화된 뉴런은 다음 계층으로 전달되지 않는다.
 - 해결: ReLU는 뉴런을 제거하지 않고 출력값을 0으로 바꾼다. 그래서 Shape 는 유지된다.
 
-#### Softmax
+</details>
+
+<details>
+<summary><b>Softmax</b></summary>
+
 
 **5. Softmax 의 존재 목적**
 
@@ -183,7 +193,11 @@ b = [1, 0, -1]                (3,)
 - 시도: 지수함수 결과의 행별 합을 계산하였다 (1.503 ≠ 1).
 - 해결: 정규화 이전의 값은 지수함수가 적용된 점수이다.
 
-#### Cross-Entropy
+</details>
+
+<details>
+<summary><b>Cross-Entropy</b></summary>
+
 
 **10. Cross-Entropy 의 존재 목적**
 
@@ -218,7 +232,11 @@ b = [1, 0, -1]                (3,)
 - 시도: 배치가 커지면 합산 손실이 커지는 관계를 확인하고, 스칼라 · 1차원 · 2차원 배열을 비교하였다.
 - 해결: 평균은 배치 크기와 관계없이 같은 기준으로 손실을 보기 위해서다 (오버플로 방지와는 목적이 다르다). `np.mean(loss)` 는 스칼라라 Shape 는 `()` 이다.
 
-#### 학습 방법 · 다음 개념
+</details>
+
+<details>
+<summary><b>학습 방법 · 다음 개념</b></summary>
+
 
 **15. 구현 중 Shape 추적**
 
@@ -233,6 +251,7 @@ b = [1, 0, -1]                (3,)
 - 해결: 손실값 자체는 방향을 알려 주지 않는다. 그래디언트가 손실의 변화 방향과 민감도를 나타낸다. 실제 변화량은 학습률에도 달려 있다.
 - Backward 를 아직 배우지 않아 세부 학습은 Day 2 로 미뤘다.
 
+</details>
 
 ### 참고 기록
 
@@ -422,7 +441,9 @@ b = [1, 0, -1]                (3,)
 
 ### 막힌 지점과 해결 과정
 
-#### 미분 · 연쇄법칙
+<details>
+<summary><b>미분 · 연쇄법칙</b></summary>
+
 
 **1. 연쇄법칙의 원리와 필요한 이유**
 
@@ -436,7 +457,11 @@ b = [1, 0, -1]                (3,)
 - 증상: Backward 가 Forward 를 정확히 거꾸로 하는 과정인지 헷갈렸다.
 - 해결: 진행 방향만 반대이고 역연산은 아니다. Forward 는 결과값을 계산하고, Backward 는 그 함수의 미분값으로 gradient 를 계산한다.
 
-#### SoftmaxWithLoss
+</details>
+
+<details>
+<summary><b>SoftmaxWithLoss</b></summary>
+
 
 **3. dx · `self.y_prob` 의 뜻**
 
@@ -481,7 +506,11 @@ b = [1, 0, -1]                (3,)
 - 내가 세운 가설: 정답 확률 1 에 닿으려면 0.3 만큼 올려야 한다는 뜻이다.
 - 해결: 0.7 은 손실이 아니라 예측 확률이다. −0.3 은 그 logit 에 대한 손실의 순간 변화율이다.
 
-#### ReLU
+</details>
+
+<details>
+<summary><b>ReLU</b></summary>
+
 
 **9. backward 에도 `np.maximum` 을 쓸 수 있나**
 
@@ -494,7 +523,11 @@ b = [1, 0, -1]                (3,)
 - 증상: 처음엔 mask 를 "0보다 작은 값", "정답이 아닌 뉴런을 끄는 것"으로 설명했다.
 - 해결: 기준은 `x <= 0` (0 포함)이고, 정답과는 관계없다. 은닉층 칸은 클래스가 아니며 forward 때 들어온 입력값만으로 정해진다. 그 칸은 x 를 조금 바꿔도 출력이 그대로라 기울기가 0 이다.
 
-#### Affine
+</details>
+
+<details>
+<summary><b>Affine</b></summary>
+
 
 **11. 행렬 전치와 dW · db · dx 의 역할**
 
@@ -505,7 +538,11 @@ b = [1, 0, -1]                (3,)
 	- dW · db 는 파라미터 갱신에, dx 는 앞 층으로 넘기는 데 쓴다
 	- 숫자로 따라가는 손계산은 Day 3 뒤로 미뤘다
 
-#### gradient check
+</details>
+
+<details>
+<summary><b>gradient check</b></summary>
+
 
 **12. 해석적 gradient 와 수치 미분 gradient**
 
@@ -516,6 +553,8 @@ b = [1, 0, -1]                (3,)
 
 - 증상: `0.00e+00` 이 나와서 이상하다고 봤다.
 - 해결: `gradient_check` 가 차이 1e-8 이하를 0 으로 처리한다. 실제 상대 오차는 ~1e-10 이다.
+
+</details>
 
 ### 참고 기록
 
@@ -651,7 +690,9 @@ b = [1, 0, -1]                (3,)
 
 ### 막힌 지점과 해결 과정
 
-#### 경사하강법 · 학습률
+<details>
+<summary><b>경사하강법 · 학습률</b></summary>
+
 
 **1. gradient 의 방향**
 
@@ -659,7 +700,11 @@ b = [1, 0, -1]                (3,)
 - 내가 세운 가설: gradient 가 손실의 방향과 같으니 반대로 갱신한다.
 - 해결: gradient 는 지금 위치에서 손실이 **가장 가파르게 증가하는 방향**이다. 그래서 반대 방향으로 가야 손실이 준다.
 
-#### SGD.update
+</details>
+
+<details>
+<summary><b>SGD.update</b></summary>
+
 
 **2. 갱신 손계산에서 학습률 누락**
 
@@ -673,14 +718,22 @@ b = [1, 0, -1]                (3,)
 - 증상: 처음엔 `model.params` 와 층의 W 가 "서로 같다"고만 설명했다.
 - 해결: 둘은 값이 같은 게 아니라 **같은 배열을 가리킨다**. 새 배열을 만들어 담으면 층은 옛 배열을 계속 써서 학습이 일어나지 않는다.
 
-#### train() 네 단계 연결
+</details>
+
+<details>
+<summary><b>train() 네 단계 연결</b></summary>
+
 
 **4. 각 단계가 앞 단계에서 받는 것**
 
 - 증상: Loss 가 받는 것을 "입력 x", Forward 때 저장하는 것을 "gradient"·"y_true" 라고 말했다.
 - 해결: Loss 는 Forward 의 **logits** 를 받는다. `y_prob` · `y_true` 는 **Loss** 가 저장하고, Forward 때 층마다 저장하는 건 **`x` · `mask`** 다. gradient 는 Backward 가 이 값들로 만든다.
 
-#### 실행 결과 해석
+</details>
+
+<details>
+<summary><b>실행 결과 해석</b></summary>
+
 
 **5. loss 감소와 일반화**
 
@@ -688,7 +741,11 @@ b = [1, 0, -1]                (3,)
 - 내가 세운 가설: loss 는 최적화 지표이지 분류 성능 지표가 아니기 때문이다.
 - 해결: `train()` 의 loss 는 학습용 6만 장으로 잰 값이다. 학습 데이터에만 지나치게 맞춰지면(과적합) loss 는 줄어도 새 데이터 예측은 나빠질 수 있다. 그래서 테스트 데이터 정확도로 따로 확인한다.
 
-#### 실행 환경
+</details>
+
+<details>
+<summary><b>실행 환경</b></summary>
+
 
 **6. MNIST 를 어디서 어떻게 돌리나**
 
@@ -706,6 +763,8 @@ b = [1, 0, -1]                (3,)
 - 증상: `'cp949' codec can't decode byte 0xec` 오류와 함께 `None` 이 나왔다.
 - 원인: 노트북 도우미 함수가 selfcheck 의 UTF-8 한글 출력을 Windows 기본 인코딩(cp949)으로 읽었다. 내 코드 문제가 아니다.
 - 해결: 같은 검사를 터미널에서 `python tools/selfcheck.py --day 3` / `--all` 로 돌렸다.
+
+</details>
 
 ### 참고 기록
 
